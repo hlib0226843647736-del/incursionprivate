@@ -11,7 +11,9 @@ import org.bukkit.event.inventory.PrepareItemCraftEvent;
 import org.bukkit.event.player.*;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public class Listeners implements Listener {
     private final IncursionPlugin plugin;
@@ -26,21 +28,27 @@ public class Listeners implements Listener {
         String error = null;
         if (here == null) error = "This only works on a planet.";
         else if (t == Items.Type.SHIELD && here != mine) error = "Place shields on your own planet.";
+        else if (t == Items.Type.SHIELD && plugin.bombs.on(here)) error = "A bomb is already armed. Too late!";
         else if (t == Items.Type.SHIELD && plugin.game.involved(here)
                 && plugin.game.left < 60 * plugin.getConfig().getInt("shield-deadline-minutes"))
             error = "Too late to set up a shield!";
         if (error != null) { plugin.msg(p, error, NamedTextColor.RED); e.setCancelled(true); return; }
-        plugin.blocks.put(IncursionPlugin.key(e.getBlock()), t);
+        plugin.addBlock(e.getBlock(), t);
         plugin.save();
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void broke(BlockBreakEvent e) {
         String k = IncursionPlugin.key(e.getBlock());
-        Items.Type t = plugin.blocks.remove(k);
+        Block block = e.getBlock();
+        if (plugin.bombs.isBeacon(block) || k.equals(plugin.lobby) || block.getType() == Material.REINFORCED_DEEPSLATE) {
+            e.setCancelled(true);
+            return;
+        }
+        Items.Type t = plugin.removeBlock(k);
         if (t == null) return;
         e.setDropItems(false);
-        if (plugin.game.bombs.remove(k) != null) Bukkit.broadcast(Items.text("A World Ender was defused!", NamedTextColor.GREEN));
+        if (plugin.bombs.remove(k)) Bukkit.broadcast(Items.text("A World Ender was defused!", NamedTextColor.GREEN));
         if (e.getPlayer().getGameMode() != GameMode.CREATIVE)
             e.getBlock().getWorld().dropItemNaturally(e.getBlock().getLocation(), plugin.items.create(t));
         plugin.save();
@@ -48,7 +56,11 @@ public class Listeners implements Listener {
 
     @EventHandler
     public void use(PlayerInteractEvent e) {
-        if (e.getAction() != Action.RIGHT_CLICK_BLOCK || e.getHand() != EquipmentSlot.HAND) return;
+        if (e.getHand() != EquipmentSlot.HAND) return;
+        if ((e.getAction() == Action.RIGHT_CLICK_AIR || e.getAction() == Action.RIGHT_CLICK_BLOCK)
+                && plugin.themes.use(e.getPlayer(), e.getItem())) { e.setCancelled(true); return; }
+        if (e.getAction() != Action.RIGHT_CLICK_BLOCK) return;
+        if (claim(e.getPlayer(), e.getClickedBlock())) { e.setCancelled(true); return; }
         Block b = e.getClickedBlock();
         String k = IncursionPlugin.key(b);
         Items.Type t = plugin.blocks.get(k);
@@ -60,22 +72,34 @@ public class Listeners implements Listener {
         if (t == Items.Type.BOMB) arm(p, b, k);
     }
 
+    private final Map<String, Long> claimed = new HashMap<>();
+
+    private boolean claim(Player p, Block b) {
+        Planet here = plugin.planetOf(b.getWorld());
+        if (here == null || b.getType() != Material.REINFORCED_DEEPSLATE
+                || b.getX() != Themes.SHRINE || b.getZ() != Themes.SHRINE) return false;
+        long wait = claimed.getOrDefault(here.worldName(), 0L) - System.currentTimeMillis();
+        if (wait > 0) { plugin.msg(p, "The shrine recharges in " + (wait / 1000) + "s.", NamedTextColor.RED); return true; }
+        claimed.put(here.worldName(), System.currentTimeMillis() + 600_000);
+        p.getInventory().addItem(plugin.themes.relic(here.theme()));
+        Bukkit.broadcast(Items.text(p.getName() + " claimed the " + Themes.relicName(here.theme()) + "!", NamedTextColor.GOLD));
+        return true;
+    }
+
     private void arm(Player p, Block b, String k) {
         Planet here = plugin.planetOf(b.getWorld()), mine = plugin.team(p.getUniqueId());
         String error = null;
-        if (!plugin.game.involved(here) || mine == null || !plugin.game.involved(mine) || mine == here)
-            error = "Only attackers can arm this, on the enemy planet, during an incursion.";
+        if (here == null || mine == null || mine == here) error = "Arm this on an enemy planet.";
         else if (b.getY() > plugin.getConfig().getInt("bomb-max-y")) error = "Too high! Go to Y -50 or lower.";
-        else if (plugin.game.bombs.containsKey(k)) error = "Already armed.";
+        else if (plugin.bombs.on(here)) error = "A bomb is already armed here.";
         if (error != null) { plugin.msg(p, error, NamedTextColor.RED); return; }
-        plugin.game.bombs.put(k, plugin.getConfig().getInt("bomb-fuse-seconds"));
-        for (Player pl : b.getWorld().getPlayers())
-            plugin.msg(pl, "A World Ender is armed at " + b.getX() + " " + b.getY() + " " + b.getZ() + "! Mine it!", NamedTextColor.RED);
+        plugin.bombs.arm(b, here);
     }
 
     @EventHandler public void explode(EntityExplodeEvent e) { protect(e.blockList()); }
     @EventHandler public void explode(BlockExplodeEvent e) { protect(e.blockList()); }
-    private void protect(List<Block> list) { list.removeIf(b -> plugin.blocks.containsKey(IncursionPlugin.key(b))); }
+    private void protect(List<Block> list) { list.removeIf(b -> plugin.blocks.containsKey(IncursionPlugin.key(b)) || plugin.bombs.isBeacon(b)
+            || b.getType() == Material.REINFORCED_DEEPSLATE); }
 
     @EventHandler public void piston(BlockPistonExtendEvent e) { if (custom(e.getBlocks())) e.setCancelled(true); }
     @EventHandler public void piston(BlockPistonRetractEvent e) { if (custom(e.getBlocks())) e.setCancelled(true); }
@@ -91,9 +115,11 @@ public class Listeners implements Listener {
     public void join(PlayerJoinEvent e) {
         Player p = e.getPlayer();
         p.discoverRecipes(plugin.items.recipeKeys);
+        String pack = plugin.getConfig().getString("resource-pack-url", "");
+        if (!pack.isEmpty()) p.setResourcePack(pack);
         if (plugin.team(p.getUniqueId()) == null) {
-            plugin.msg(p, "Pick a planet with /planet", NamedTextColor.AQUA);
-            Bukkit.getScheduler().runTaskLater(plugin, () -> { if (p.isOnline()) plugin.menus.table(p); }, 40);
+            p.teleport(plugin.lobbySpot());
+            plugin.msg(p, "Right-click the Planet Table to pick your planet.", NamedTextColor.AQUA);
         }
         intruder(p);
     }

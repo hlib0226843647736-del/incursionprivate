@@ -1,8 +1,8 @@
 name: Incursion
-version: 1.0
+version: 2.0
 main: me.incursion.IncursionPlugin
 api-version: '1.21'
 commands:
-  planet:
-    description: Planets and incursions
-    usage: /planet [list|join <n>|create|start|give <item>]
+  incursion:
+    description: Control incursions (operators)
+    usage: /incursion <start|stop|create|give item>

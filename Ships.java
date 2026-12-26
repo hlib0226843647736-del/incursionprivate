@@ -55,6 +55,12 @@ public class Ships implements Listener {
         part(s, Material.SEA_LANTERN, -1.2f, 0, -2.4f, .7f, .7f, .5f);      // engines
         part(s, Material.SEA_LANTERN, .5f, 0, -2.4f, .7f, .7f, .5f);
         part(s, Material.PURPLE_STAINED_GLASS, -.6f, .5f, 2f, 1.2f, .5f, .8f);
+        part(s, Material.GOLD_BLOCK, -3.7f, .2f, -1.6f, .25f, .3f, 1.8f);  // wing tips
+        part(s, Material.GOLD_BLOCK, 3.45f, .2f, -1.6f, .25f, .3f, 1.8f);
+        part(s, Material.CRYING_OBSIDIAN, -.15f, .5f, -2f, .3f, 1.3f, 1f);   // tail fin
+        part(s, Material.BLACKSTONE, -1.6f, .4f, -1.4f, .2f, .5f, 3f);       // side rails
+        part(s, Material.BLACKSTONE, 1.4f, .4f, -1.4f, .2f, .5f, 3f);
+        part(s, Material.SHROOMLIGHT, -.25f, .1f, 3.2f, .5f, .2f, .3f);      // headlight
         for (int i = 0; i < 4; i++) {
             ItemDisplay d = s.at.getWorld().spawn(seat(s.at, i), ItemDisplay.class, x -> {
                 x.setPersistent(false);

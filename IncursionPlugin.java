@@ -5,7 +5,15 @@ import org.bukkit.*;
 import org.bukkit.block.Block;
 import org.bukkit.command.*;
 import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.Display;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.util.Transformation;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
 import org.bukkit.plugin.java.JavaPlugin;
 import java.io.*;
 import java.nio.file.*;
@@ -19,6 +27,9 @@ public class IncursionPlugin extends JavaPlugin {
     Game game;
     Ships ships;
     Menus menus;
+    Bombs bombs;
+    Themes themes;
+    String lobby;
 
     @Override public void onEnable() {
         saveDefaultConfig();
@@ -27,12 +38,15 @@ public class IncursionPlugin extends JavaPlugin {
         game = new Game(this);
         ships = new Ships(this);
         menus = new Menus(this);
+        bombs = new Bombs(this);
+        themes = new Themes(this);
         load();
         for (int i = 1; i <= Math.min(getConfig().getInt("planets"), getConfig().getInt("max-planets")); i++)
             planets.computeIfAbsent(i, Planet::new);
         planets.values().forEach(p -> { p.destroyed = false; createWorld(p); });
         for (Object o : new Object[]{new Listeners(this), ships, menus})
             getServer().getPluginManager().registerEvents((org.bukkit.event.Listener) o, this);
+        buildLobby();
         game.schedule();
         Bukkit.getScheduler().runTaskTimer(this, game::second, 20, 20);
         Bukkit.getScheduler().runTaskTimer(this, game::sky, 2, 2);
@@ -40,6 +54,7 @@ public class IncursionPlugin extends JavaPlugin {
     }
 
     @Override public void onDisable() {
+        if (bombs != null) bombs.removeAll();
         if (game != null) game.clear();
         if (ships != null) ships.removeAll();
         save();
@@ -47,9 +62,10 @@ public class IncursionPlugin extends JavaPlugin {
 
     void createWorld(Planet p) {
         boolean fresh = !new File(Bukkit.getWorldContainer(), p.worldName()).exists();
-        World w = new WorldCreator(p.worldName()).createWorld();
+        World w = new WorldCreator(p.worldName()).biomeProvider(Themes.biomes(p.theme().biome)).createWorld();
         if (w == null) return;
-        if (fresh) buildSpawn(w);
+        w.getPopulators().add(Themes.trees(p.theme()));
+        if (fresh) { buildSpawn(w); themes.shrine(w); }
         save();
     }
 
@@ -74,8 +90,51 @@ public class IncursionPlugin extends JavaPlugin {
             set(w, c[0], y + 8, c[1], Material.END_ROD);
         }
         set(w, 0, y + 1, 0, Material.LODESTONE);
-        blocks.put(key(w.getBlockAt(0, y + 1, 0)), Items.Type.TABLE);
+        addBlock(w.getBlockAt(0, y + 1, 0), Items.Type.TABLE);
         w.setSpawnLocation(0, y + 1, 3);
+    }
+
+    private void buildLobby() {
+        if (lobby != null) return;
+        World w = Bukkit.getWorlds().get(0);
+        Location s = w.getSpawnLocation();
+        Block b = w.getHighestBlockAt(s.getBlockX() + 2, s.getBlockZ()).getRelative(0, 1, 0);
+        b.setType(Material.LODESTONE);
+        addBlock(b, Items.Type.TABLE);
+        lobby = key(b);
+        save();
+    }
+
+    Location lobbySpot() {
+        Block b = game.block(lobby);
+        return b.getLocation().add(-1.5, 0, 0.5);
+    }
+
+    private NamespacedKey overlayKey() { return new NamespacedKey(this, "overlay"); }
+
+    /** Registers a custom block and covers it with its own texture. */
+    void addBlock(Block b, Items.Type t) {
+        String k = key(b);
+        blocks.put(k, t);
+        if (t == Items.Type.ALARM) return;
+        ItemStack look = items.create(t);
+        b.getWorld().spawn(b.getLocation().add(.5, .5, .5), ItemDisplay.class, d -> {
+            d.setItemStack(look);
+            d.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.NONE);
+            d.setTransformation(new Transformation(new Vector3f(), new Quaternionf(), new Vector3f(1.004f), new Quaternionf()));
+            d.setBrightness(new Display.Brightness(15, 15));
+            d.getPersistentDataContainer().set(overlayKey(), PersistentDataType.STRING, k);
+        });
+    }
+
+    Items.Type removeBlock(String k) {
+        Items.Type t = blocks.remove(k);
+        Block b = game.block(k);
+        if (b != null)
+            b.getWorld().getNearbyEntities(b.getLocation().add(.5, .5, .5), .3, .3, .3).stream()
+                    .filter(e -> k.equals(e.getPersistentDataContainer().get(overlayKey(), PersistentDataType.STRING)))
+                    .forEach(Entity::remove);
+        return t;
     }
 
     static String key(Block b) { return b.getWorld().getName() + "," + b.getX() + "," + b.getY() + "," + b.getZ(); }
@@ -105,16 +164,17 @@ public class IncursionPlugin extends JavaPlugin {
 
     /** Wipes a destroyed planet and brings a fresh one back later. */
     void destroy(Planet p) {
+        bombs.removeOn(p);
         World w = p.world();
         p.destroyed = true;
         p.members.clear();
         if (w != null) {
-            Location safe = Bukkit.getWorlds().get(0).getSpawnLocation();
+            Location safe = lobbySpot();
             ships.removeIn(w);
             for (Player pl : w.getPlayers()) {
                 pl.leaveVehicle();
                 pl.teleport(safe);
-                msg(pl, "The planet is gone. Use /planet to pick a new one later.", NamedTextColor.RED);
+                msg(pl, "The planet is gone. Use the Planet Table to pick a new one.", NamedTextColor.RED);
             }
             blocks.keySet().removeIf(k -> k.startsWith(w.getName() + ","));
             File folder = w.getWorldFolder();
@@ -137,6 +197,7 @@ public class IncursionPlugin extends JavaPlugin {
 
     void load() {
         YamlConfiguration y = YamlConfiguration.loadConfiguration(new File(getDataFolder(), "data.yml"));
+        lobby = y.getString("lobby");
         var sec = y.getConfigurationSection("planets");
         if (sec != null) for (String k : sec.getKeys(false)) {
             Planet p = new Planet(Integer.parseInt(k));
@@ -157,6 +218,7 @@ public class IncursionPlugin extends JavaPlugin {
 
     void save() {
         YamlConfiguration y = new YamlConfiguration();
+        y.set("lobby", lobby);
         for (Planet p : planets.values()) {
             String k = "planets." + p.id;
             y.set(k + ".name", p.name);
@@ -172,31 +234,30 @@ public class IncursionPlugin extends JavaPlugin {
     }
 
     @Override public boolean onCommand(CommandSender s, Command c, String label, String[] a) {
-        if (!(s instanceof Player p)) return true;
-        String sub = a.length == 0 ? "list" : a[0].toLowerCase();
-        if (sub.equals("list")) { menus.table(p); return true; }
-        if (sub.equals("join") && a.length > 1) {
-            try { join(p, planets.get(Integer.parseInt(a[1]))); }
-            catch (NumberFormatException e) { msg(p, "Use a planet number.", NamedTextColor.RED); }
-            return true;
-        }
-        if (!p.isOp()) { msg(p, "Operators only.", NamedTextColor.RED); return true; }
+        if (!s.isOp()) { s.sendMessage(Items.text("Operators only.", NamedTextColor.RED)); return true; }
+        String sub = a.length == 0 ? "" : a[0].toLowerCase();
+        String reply = null;
         switch (sub) {
+            case "start" -> reply = game.start() ? "Incursion started." : "Need 2 planets with online players, and no active incursion.";
+            case "stop" -> { bombs.removeAll(); game.clear(); reply = "Incursion stopped and all bombs disarmed."; }
             case "create" -> {
                 int id = planets.size() + 1;
-                if (id > getConfig().getInt("max-planets")) { msg(p, "Planet limit reached (see config).", NamedTextColor.RED); return true; }
-                Planet n = new Planet(id);
-                planets.put(id, n);
-                createWorld(n);
-                msg(p, "Created " + n.name, NamedTextColor.GREEN);
+                if (id > getConfig().getInt("max-planets")) reply = "Planet limit reached (see config).";
+                else {
+                    Planet n = new Planet(id);
+                    planets.put(id, n);
+                    createWorld(n);
+                    reply = "Created " + n.name;
+                }
             }
-            case "start" -> { if (!game.start()) msg(p, "Need 2 planets with enough online players, and no active incursion.", NamedTextColor.RED); }
             case "give" -> {
+                if (!(s instanceof Player p)) break;
                 try { p.getInventory().addItem(items.create(Items.Type.valueOf(a[1].toUpperCase()))); }
-                catch (RuntimeException e) { msg(p, "shield, bomb, ship, table or alarm", NamedTextColor.RED); }
+                catch (RuntimeException e) { reply = "shield, bomb, ship, table or alarm"; }
             }
-            default -> msg(p, c.getUsage(), NamedTextColor.GRAY);
+            default -> reply = c.getUsage();
         }
+        if (reply != null) s.sendMessage(Items.text(reply, NamedTextColor.GRAY));
         return true;
     }
 }

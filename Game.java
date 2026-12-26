@@ -18,7 +18,6 @@ public class Game {
     Planet a, b;
     int left;          // seconds until collision
     private int next;  // seconds until the next incursion
-    final Map<String, Integer> bombs = new HashMap<>();
     private final Map<UUID, List<BlockDisplay>> skies = new HashMap<>();
     private final Random random = new Random();
 
@@ -76,19 +75,10 @@ public class Game {
             if (--next <= 0 && !start()) schedule();
         } else {
             left--;
-            for (String k : new ArrayList<>(bombs.keySet())) {
-                if (!active()) break;
-                int t = bombs.merge(k, -1, Integer::sum);
-                Block bl = block(k);
-                if (bl == null) { bombs.remove(k); continue; }
-                bl.getWorld().playSound(bl.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 3, t < 10 ? 2 : 1);
-                Planet p = plugin.planetOf(bl.getWorld());
-                if (t <= 10 || t % 15 == 0) p.world().getPlayers().forEach(pl ->
-                        pl.sendActionBar(Items.text("World Ender explodes in " + t + "s", NamedTextColor.RED)));
-                if (t <= 0) detonate(k, p);
-            }
-            if (active() && left <= 0) collide();
+            if (left <= 0) collide();
         }
+        plugin.bombs.second();
+        plugin.themes.buffs();
         Bukkit.getOnlinePlayers().forEach(this::board);
     }
 
@@ -103,8 +93,9 @@ public class Game {
         for (var e : plugin.blocks.entrySet()) {
             if (e.getValue() != Items.Type.SHIELD || !e.getKey().startsWith(prefix)) continue;
             Block bl = block(e.getKey());
+            String key = e.getKey();
             bl.setType(Material.AIR);
-            plugin.blocks.remove(e.getKey());
+            plugin.removeBlock(key);
             Bukkit.broadcast(Items.text("The energy shield saved " + p.name + "!", NamedTextColor.AQUA));
             p.world().getPlayers().forEach(pl -> pl.playSound(pl, Sound.BLOCK_BEACON_ACTIVATE, 2, 0.5f));
             return true;
@@ -119,14 +110,13 @@ public class Game {
         }
     }
 
-    private void detonate(String k, Planet p) {
-        bombs.remove(k);
-        plugin.blocks.remove(k);
-        block(k).setType(Material.AIR);
+    void detonate(Block bomb, Planet p) {
+        plugin.removeBlock(IncursionPlugin.key(bomb));
+        bomb.setType(Material.AIR);
         boom(p);
         if (useShield(p)) return;
         Bukkit.broadcast(Items.text(p.name + " was destroyed!", NamedTextColor.RED));
-        clear();
+        if (involved(p)) clear();
         plugin.destroy(p);
     }
 
@@ -145,7 +135,6 @@ public class Game {
 
     void clear() {
         a = b = null;
-        bombs.clear();
         skies.values().forEach(l -> l.forEach(Entity::remove));
         skies.clear();
         schedule();

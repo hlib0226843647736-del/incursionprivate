@@ -38,9 +38,11 @@ public class Menus implements Listener {
             boolean own = pl.members.contains(p.getUniqueId());
             m.inv.setItem(slot++, Items.icon(pl.destroyed ? Material.BARRIER : pl.land(), pl.id + ". " + pl.name,
                     plugin.game.involved(pl) ? NamedTextColor.RED : NamedTextColor.GREEN,
+                    "Theme: " + pl.theme().title + "  |  Buff: " + pl.theme().buff,
+                    "Relic: " + Themes.relicName(pl.theme()) + " at X 150 Z 150",
                     "Players: " + pl.members.size() + "/" + plugin.getConfig().getInt("max-players"),
                     pl.destroyed ? "DESTROYED" : plugin.game.involved(pl) ? "INCURSION!" : "Safe",
-                    kind.equals("travel") ? "Click to fly here" : own ? "Your planet - click to rename" : "Click to join"));
+                    kind.equals("travel") ? "Click to fly here" : own ? "Yours: click to travel home, or rename if there" : "Click to join"));
         }
         p.openInventory(m.inv);
     }
@@ -78,7 +80,7 @@ public class Menus implements Listener {
             Planet pl = list.get(slot);
             p.closeInventory();
             if (m.kind.equals("travel")) plugin.ships.fly(p, pl);
-            else if (pl.members.contains(p.getUniqueId())) {
+            else if (pl.members.contains(p.getUniqueId()) && p.getWorld() == pl.world()) {
                 renaming.add(p.getUniqueId());
                 plugin.msg(p, "Type the new planet name in chat.", NamedTextColor.AQUA);
             } else plugin.join(p, pl);

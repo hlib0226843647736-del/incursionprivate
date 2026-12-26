@@ -8,6 +8,7 @@ random-max-minutes: 40
 countdown-minutes: 10
 shield-deadline-minutes: 7   # shield cannot be placed with less time than this left
 bomb-max-y: -50
-bomb-fuse-seconds: 60
+bomb-timer-seconds: 300
 ship-speed: 2.2         # blocks per tick
 respawn-planet-minutes: 5
+resource-pack-url: "https://raw.githubusercontent.com/hlib0226843647736-del/incursionprivate/main/IncursionPack.zip"

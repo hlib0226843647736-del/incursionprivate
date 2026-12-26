@@ -41,7 +41,7 @@ public class Items {
     ItemStack create(Type t) {
         ItemStack item = icon(t.material, t.title, t.color, t.info);
         ItemMeta meta = item.getItemMeta();
-        meta.setEnchantmentGlintOverride(true);
+        meta.setItemModel(new NamespacedKey("incursion", t.name().toLowerCase()));
         meta.getPersistentDataContainer().set(key, PersistentDataType.STRING, t.name());
         item.setItemMeta(meta);
         return item;
