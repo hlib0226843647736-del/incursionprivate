@@ -1,0 +1,13 @@
+planets: 5              # planets made at startup
+max-planets: 5          # raise this to allow /planet create
+max-players: 10         # per planet
+min-players: 1          # online players a planet needs to join an incursion (set 5 for real games)
+planet-size: 10000      # blocks from edge to edge
+random-min-minutes: 10
+random-max-minutes: 40
+countdown-minutes: 10
+shield-deadline-minutes: 7   # shield cannot be placed with less time than this left
+bomb-max-y: -50
+bomb-fuse-seconds: 60
+ship-speed: 2.2         # blocks per tick
+respawn-planet-minutes: 5
