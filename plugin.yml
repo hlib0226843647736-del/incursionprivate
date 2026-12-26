@@ -1,8 +1,12 @@
 name: Incursion
-version: 3.0
+version: 4.0
 main: me.incursion.IncursionPlugin
 api-version: '1.21'
 commands:
   incursion:
     description: Control incursions (operators)
     usage: /incursion <start|stop|create|give item>
+    aliases: [incersion]
+  fly:
+    description: Turn your ship off
+    usage: /fly off
