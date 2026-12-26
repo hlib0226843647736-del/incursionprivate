@@ -25,4 +25,25 @@ public class Planet {
     Kind kind() { return Kind.values()[(id - 1) % Kind.values().length]; }
     String worldName() { return "mv_" + id + "_" + generation; }
     World world() { return Bukkit.getWorld(worldName()); }
+
+    /** Colours of this planet as seen in another planet's sky. */
+    Material sea() {
+        return switch (kind()) {
+            case DOOM -> Material.BLACK_CONCRETE;
+            case AVENGERS -> Material.BLUE_CONCRETE;
+            case XMEN -> Material.PURPLE_CONCRETE;
+            case SPIDER -> Material.RED_CONCRETE;
+            case STARK -> Material.CYAN_CONCRETE;
+        };
+    }
+
+    Material land() {
+        return switch (kind()) {
+            case DOOM -> Material.GREEN_CONCRETE;
+            case AVENGERS -> Material.YELLOW_CONCRETE;
+            case XMEN -> Material.PINK_CONCRETE;
+            case SPIDER -> Material.BLUE_CONCRETE;
+            case STARK -> Material.LIME_CONCRETE;
+        };
+    }
 }
