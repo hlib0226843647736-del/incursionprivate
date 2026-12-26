@@ -28,7 +28,8 @@ public class IncursionPlugin extends JavaPlugin {
     Ships ships;
     Menus menus;
     Bombs bombs;
-    Themes themes;
+    Arsenal arsenal;
+    Castle castle;
     String lobby;
 
     @Override public void onEnable() {
@@ -39,22 +40,26 @@ public class IncursionPlugin extends JavaPlugin {
         ships = new Ships(this);
         menus = new Menus(this);
         bombs = new Bombs(this);
-        themes = new Themes(this);
+        arsenal = new Arsenal(this);
+        arsenal.recipes();
+        castle = new Castle(this);
         load();
         for (int i = 1; i <= Math.min(getConfig().getInt("planets"), getConfig().getInt("max-planets")); i++)
             planets.computeIfAbsent(i, Planet::new);
         planets.values().forEach(p -> { p.destroyed = false; createWorld(p); });
-        for (Object o : new Object[]{new Listeners(this), ships, menus})
+        for (Object o : new Object[]{new Listeners(this), ships, menus, arsenal, castle})
             getServer().getPluginManager().registerEvents((org.bukkit.event.Listener) o, this);
         buildLobby();
         game.schedule();
         Bukkit.getScheduler().runTaskTimer(this, game::second, 20, 20);
         Bukkit.getScheduler().runTaskTimer(this, game::sky, 2, 2);
         Bukkit.getScheduler().runTaskTimer(this, ships::tick, 1, 1);
+        Bukkit.getScheduler().runTaskTimer(this, arsenal::tick, 1, 1);
     }
 
     @Override public void onDisable() {
         if (bombs != null) bombs.removeAll();
+        if (arsenal != null) arsenal.clear();
         if (game != null) game.clear();
         if (ships != null) ships.removeAll();
         save();
@@ -62,10 +67,10 @@ public class IncursionPlugin extends JavaPlugin {
 
     void createWorld(Planet p) {
         boolean fresh = !new File(Bukkit.getWorldContainer(), p.worldName()).exists();
-        World w = new WorldCreator(p.worldName()).biomeProvider(Themes.biomes(p.theme().biome)).createWorld();
+        World w = new WorldCreator(p.worldName()).createWorld();
         if (w == null) return;
-        w.getPopulators().add(Themes.trees(p.theme()));
-        if (fresh) { buildSpawn(w); themes.shrine(w); }
+        w.getPopulators().add(arsenal.ores(p.kind()));
+        if (fresh) { buildSpawn(w); if (p.kind() == Planet.Kind.DOOM) castle.build(w); }
         save();
     }
 
@@ -252,8 +257,10 @@ public class IncursionPlugin extends JavaPlugin {
             }
             case "give" -> {
                 if (!(s instanceof Player p)) break;
-                try { p.getInventory().addItem(items.create(Items.Type.valueOf(a[1].toUpperCase()))); }
-                catch (RuntimeException e) { reply = "shield, bomb, ship, table or alarm"; }
+                String want = a.length > 1 ? a[1].toUpperCase() : "";
+                for (Items.Type t : Items.Type.values()) if (t.name().equals(want)) p.getInventory().addItem(items.create(t));
+                for (Arsenal.Gear g : Arsenal.Gear.values()) if (g.name().equals(want)) p.getInventory().addItem(arsenal.create(g));
+                reply = "Items: shield bomb ship table alarm " + String.join(" ", Arrays.stream(Arsenal.Gear.values()).map(g -> g.name().toLowerCase()).toList());
             }
             default -> reply = c.getUsage();
         }

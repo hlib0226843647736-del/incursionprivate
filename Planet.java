@@ -1,8 +1,6 @@
 package me.incursion;
 
 import org.bukkit.*;
-import org.bukkit.block.Biome;
-import org.bukkit.potion.PotionEffectType;
 import java.util.*;
 
 public class Planet {
@@ -11,30 +9,20 @@ public class Planet {
     int generation;
     boolean destroyed;
     final Set<UUID> members = new HashSet<>();
-    Planet(int id) { this.id = id; this.name = theme().title; }
+    Planet(int id) { this.id = id; this.name = kind().title; }
 
-    enum Theme {
-        VERDANT("Verdant", Biome.CHERRY_GROVE, Material.CHERRY_LOG, Material.MOSS_BLOCK, Material.SHROOMLIGHT,
-                Material.GRASS_BLOCK, Material.BLUE_CONCRETE, "Regeneration", PotionEffectType.REGENERATION),
-        EMBER("Ember", Biome.BADLANDS, Material.BLACKSTONE, Material.RED_STAINED_GLASS, Material.MAGMA_BLOCK,
-                Material.RED_SAND, Material.ORANGE_TERRACOTTA, "Fire Resistance", PotionEffectType.FIRE_RESISTANCE),
-        FROST("Frost", Biome.ICE_SPIKES, Material.PACKED_ICE, Material.LIGHT_BLUE_STAINED_GLASS, Material.SEA_LANTERN,
-                Material.SNOW_BLOCK, Material.PACKED_ICE, "Resistance", PotionEffectType.RESISTANCE),
-        MYCO("Myco", Biome.MUSHROOM_FIELDS, Material.MUSHROOM_STEM, Material.RED_MUSHROOM_BLOCK, Material.GLOWSTONE,
-                Material.MYCELIUM, Material.PURPLE_CONCRETE, "High Jump", PotionEffectType.JUMP_BOOST),
-        VOID("Void", Biome.PALE_GARDEN, Material.OBSIDIAN, Material.PURPLE_STAINED_GLASS, Material.AMETHYST_BLOCK,
-                Material.END_STONE, Material.YELLOW_TERRACOTTA, "Speed", PotionEffectType.SPEED);
+    enum Kind {
+        DOOM("Doom Planet", Material.POLISHED_BLACKSTONE, "Monsters hit 50% harder", "Double monster loot", "Beat the castle at X 150 Z 150"),
+        AVENGERS("Avengers Planet", Material.GILDED_BLACKSTONE, "You get hungry faster", "Double diamonds", "Vibranium + Uru: Storm Staff"),
+        XMEN("X-Men Planet", Material.PEARLESCENT_FROGLIGHT, "You are weaker", "Double XP", "Mutant Crystal: Cards, Lens, Staff"),
+        SPIDER("Spider-Man Planet", Material.OCHRE_FROGLIGHT, "Double fall damage", "Double gold and emeralds", "Web Fluid: Web Shooter"),
+        STARK("Stark Planet", Material.VERDANT_FROGLIGHT, "Enemies see you glow", "Double iron, copper, redstone", "Arc Crystal: Repulsor");
 
-        final String title, buff; final Biome biome; final Material trunk, leaves, glow, land, sea; final PotionEffectType effect;
-        Theme(String t, Biome b, Material trunk, Material leaves, Material glow, Material land, Material sea, String buff, PotionEffectType effect) {
-            title = t; biome = b; this.trunk = trunk; this.leaves = leaves; this.glow = glow;
-            this.land = land; this.sea = sea; this.buff = buff; this.effect = effect;
-        }
+        final String title, minus, plus, gear; final Material icon;
+        Kind(String t, Material i, String m, String p, String g) { title = t; icon = i; minus = m; plus = p; gear = g; }
     }
 
-    Theme theme() { return Theme.values()[(id - 1) % Theme.values().length]; }
-    String worldName() { return "inc_" + id + "_" + generation; }
+    Kind kind() { return Kind.values()[(id - 1) % Kind.values().length]; }
+    String worldName() { return "mv_" + id + "_" + generation; }
     World world() { return Bukkit.getWorld(worldName()); }
-    Material land() { return theme().land; }
-    Material sea() { return theme().sea; }
 }

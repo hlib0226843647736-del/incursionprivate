@@ -11,4 +11,4 @@ bomb-max-y: -50
 bomb-timer-seconds: 300
 ship-speed: 2.2         # blocks per tick
 respawn-planet-minutes: 5
-resource-pack-url: "https://raw.githubusercontent.com/hlib0226843647736-del/incursionprivate/main/IncursionPack.zip"
+resource-pack-url: "https://raw.githubusercontent.com/hlib0226843647736-del/incursionprivate/main/IncursionPack3.zip"

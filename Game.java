@@ -78,7 +78,8 @@ public class Game {
             if (left <= 0) collide();
         }
         plugin.bombs.second();
-        plugin.themes.buffs();
+        plugin.arsenal.downsides();
+        plugin.castle.second();
         Bukkit.getOnlinePlayers().forEach(this::board);
     }
 

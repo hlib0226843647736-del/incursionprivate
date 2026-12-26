@@ -36,10 +36,11 @@ public class Menus implements Listener {
         for (Planet pl : plugin.planets.values()) {
             if (slot >= 27) break;
             boolean own = pl.members.contains(p.getUniqueId());
-            m.inv.setItem(slot++, Items.icon(pl.destroyed ? Material.BARRIER : pl.land(), pl.id + ". " + pl.name,
+            m.inv.setItem(slot++, Items.icon(pl.destroyed ? Material.BARRIER : pl.kind().icon, pl.id + ". " + pl.name,
                     plugin.game.involved(pl) ? NamedTextColor.RED : NamedTextColor.GREEN,
-                    "Theme: " + pl.theme().title + "  |  Buff: " + pl.theme().buff,
-                    "Relic: " + Themes.relicName(pl.theme()) + " at X 150 Z 150",
+                    "Downside: " + pl.kind().minus,
+                    "Bonus: " + pl.kind().plus,
+                    pl.kind().gear,
                     "Players: " + pl.members.size() + "/" + plugin.getConfig().getInt("max-players"),
                     pl.destroyed ? "DESTROYED" : plugin.game.involved(pl) ? "INCURSION!" : "Safe",
                     kind.equals("travel") ? "Click to fly here" : own ? "Yours: click to travel home, or rename if there" : "Click to join"));

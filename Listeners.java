@@ -11,9 +11,7 @@ import org.bukkit.event.inventory.PrepareItemCraftEvent;
 import org.bukkit.event.player.*;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 public class Listeners implements Listener {
     private final IncursionPlugin plugin;
@@ -57,10 +55,7 @@ public class Listeners implements Listener {
     @EventHandler
     public void use(PlayerInteractEvent e) {
         if (e.getHand() != EquipmentSlot.HAND) return;
-        if ((e.getAction() == Action.RIGHT_CLICK_AIR || e.getAction() == Action.RIGHT_CLICK_BLOCK)
-                && plugin.themes.use(e.getPlayer(), e.getItem())) { e.setCancelled(true); return; }
         if (e.getAction() != Action.RIGHT_CLICK_BLOCK) return;
-        if (claim(e.getPlayer(), e.getClickedBlock())) { e.setCancelled(true); return; }
         Block b = e.getClickedBlock();
         String k = IncursionPlugin.key(b);
         Items.Type t = plugin.blocks.get(k);
@@ -70,20 +65,6 @@ public class Listeners implements Listener {
         if (t == Items.Type.TABLE) plugin.menus.table(p);
         if (t == Items.Type.ALARM) plugin.menus.alarm(p, k);
         if (t == Items.Type.BOMB) arm(p, b, k);
-    }
-
-    private final Map<String, Long> claimed = new HashMap<>();
-
-    private boolean claim(Player p, Block b) {
-        Planet here = plugin.planetOf(b.getWorld());
-        if (here == null || b.getType() != Material.REINFORCED_DEEPSLATE
-                || b.getX() != Themes.SHRINE || b.getZ() != Themes.SHRINE) return false;
-        long wait = claimed.getOrDefault(here.worldName(), 0L) - System.currentTimeMillis();
-        if (wait > 0) { plugin.msg(p, "The shrine recharges in " + (wait / 1000) + "s.", NamedTextColor.RED); return true; }
-        claimed.put(here.worldName(), System.currentTimeMillis() + 600_000);
-        p.getInventory().addItem(plugin.themes.relic(here.theme()));
-        Bukkit.broadcast(Items.text(p.getName() + " claimed the " + Themes.relicName(here.theme()) + "!", NamedTextColor.GOLD));
-        return true;
     }
 
     private void arm(Player p, Block b, String k) {
@@ -107,8 +88,10 @@ public class Listeners implements Listener {
 
     @EventHandler
     public void craft(PrepareItemCraftEvent e) {
+        ItemStack result = e.getInventory().getResult();
         for (ItemStack i : e.getInventory().getMatrix())
-            if (plugin.items.type(i) != null) e.getInventory().setResult(null);
+            if (plugin.items.type(i) != null || (plugin.arsenal.gear(i) != null && plugin.arsenal.gear(result) == null))
+                e.getInventory().setResult(null);
     }
 
     @EventHandler
